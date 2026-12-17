@@ -90,6 +90,27 @@ describe("ByteWriter", () => {
         expect(output.subarray(-4)).toEqual(new Uint8Array([0xfb, 0xfc, 0xfd, 0xfe]));
     });
 
+    test("snapshots a length-prefixed 64 KiB payload without shifting a queue per byte", () => {
+        const writer = bebyte.writer();
+        const payload = Uint8Array.from({length: 64 * 1024}, (_, index) => index % 251);
+        const expected = new Uint8Array(3 + payload.length);
+        expected.set([0x01, 0x00, 0x00]);
+        expected.set(payload, 3);
+
+        const shift = vi.spyOn(Array.prototype, "shift");
+        try {
+            writer.i24(payload.length);
+            writer.write(payload);
+            payload.fill(0);
+            const output = writer.toUint8Array();
+            expect(shift).not.toHaveBeenCalled();
+            expect(writer.offset).toBe(expected.length);
+            expect(output).toEqual(expected);
+        } finally {
+            shift.mockRestore();
+        }
+    });
+
     test("writing an empty view is a no-op", () => {
         const writer = bebyte.writer();
         writer.write(new Uint8Array());
